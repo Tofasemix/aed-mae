@@ -41,7 +41,14 @@ def compute_gradients(data_root_folder, step, folder):
                                                         os.path.basename(img_path)))
 
 if __name__=="__main__":
-    root_folder_avenue = "/home/alin/datasets/Avenue_Dataset/Avenue Dataset"
-    root_folder_shanghai = "/home/alin/datasets/SanhaiTech"
-    compute_gradients(root_folder_avenue, 1, "train")
-    compute_gradients(root_folder_avenue, 1, "test")
+    # root_folder_avenue = "/home/alin/datasets/Avenue_Dataset/Avenue Dataset"
+    root_folder_shanghai = "/home/udlap/Desktop/Video Anomaly Detection/aed-mae/datasets/shanghaitech"
+    # compute_gradients(root_folder_shanghai, 1, "training")
+    # compute_gradients(root_folder_shanghai, 1, "testing")
+    
+    root_folder_ubnormal = "/home/udlap/Desktop/Video Anomaly Detection/aed-mae/datasets/UBnormal"
+    print("Computing gradients for UBnormal Train...")
+    compute_gradients(root_folder_ubnormal, 1, "train")
+    print("Computing gradients for UBnormal Test...")
+    compute_gradients(root_folder_ubnormal, 1, "test")
+    print("UBnormal gradient generation complete!")

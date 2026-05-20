@@ -9,7 +9,7 @@ from timm.optim import optim_factory
 from timm.utils import NativeScaler
 from torch.utils.tensorboard import SummaryWriter
 
-from configs.configs import get_configs_avenue, get_configs_shanghai
+from configs.configs import get_configs_avenue, get_configs_shanghai, get_configs_ubnormal
 from data.test_dataset import AbnormalDatasetGradientsTest
 from data.train_dataset import AbnormalDatasetGradientsTrain
 from engine_train import train_one_epoch, test_one_epoch
@@ -60,8 +60,8 @@ def main(args):
     if args.run_type == "train":
         do_training(args, data_loader_test, data_loader_train, device, log_writer, model)
     elif args.run_type == "inference":
-        student = torch.load(args.output_dir + "/checkpoint-best-student.pth")['model']
-        teacher = torch.load(args.output_dir + "/checkpoint-best.pth")['model']
+        student = torch.load(args.output_dir + "/checkpoint-best-student.pth", weights_only=False)['model']
+        teacher = torch.load(args.output_dir + "/checkpoint-best.pth", weights_only=False)['model']
         for key in student:
             if 'student' in key:
                 teacher[key] = student[key]
@@ -129,8 +129,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.dataset == 'avenue':
         args = get_configs_avenue()
+    elif args.dataset == 'ubnormal':
+        args = get_configs_ubnormal()
     else:
-        args = get_configs_shanghai()#
+        args = get_configs_shanghai()
     if args.output_dir:
         Path(args.output_dir).mkdir(parents=True, exist_ok=True)
     main(args)

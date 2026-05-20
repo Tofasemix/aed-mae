@@ -328,9 +328,14 @@ def save_model(args, epoch, model, optimizer, loss_scaler, latest=False, best=Fa
 
 def load_model(args, model, optimizer=None, loss_scaler=None):
     if args.resume:
-        checkpoint = torch.load(os.path.join(args.output_dir, "checkpoint-latest.pth"), map_location='cpu')
+        if isinstance(args.resume, str):
+            checkpoint_path = args.resume
+        else:
+            checkpoint_path = os.path.join(args.output_dir, "checkpoint-latest.pth")
+            
+        checkpoint = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
         model.load_state_dict(checkpoint['model'])
-        print("Resume checkpoint %s" % args.resume)
+        print("Resume checkpoint %s" % checkpoint_path)
         if optimizer:
             if 'optimizer' in checkpoint and 'epoch' in checkpoint and not (hasattr(args, 'eval') and args.eval):
                 optimizer.load_state_dict(checkpoint['optimizer'])

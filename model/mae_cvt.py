@@ -118,8 +118,8 @@ class MaskedAutoencoderCvT(nn.Module):
         imgs: (N, 3, H, W)
         """
         p = self.patch_embed.patch_size[0]
-        h = 20
-        w=40
+        h = self.H
+        w = self.W
         assert h * w == x.shape[1]
 
         x = x.reshape(shape=(x.shape[0], h, w, p, p, self.out_chans))
@@ -292,7 +292,7 @@ class MaskedAutoencoderCvT(nn.Module):
             grad_weights = rearrange(grad_weights, 'b h w -> b (h w)')
             # grad_weights = (grad_weights - torch.amin(grad_weights, keepdim=True)) / \
             #                (torch.amax(grad_weights, keepdim=True) - torch.amin(grad_weights, keepdim=True))
-            grad_weights = grad_weights / grad_weights.sum(dim=1, keepdims=True)
+            grad_weights = grad_weights / (grad_weights.sum(dim=1, keepdims=True) + 1e-6)
             loss = (loss * grad_weights).sum()
         else:
             loss = (loss * mask).sum() / mask.sum()  # mean loss on removed patches
@@ -341,7 +341,7 @@ class MaskedAutoencoderCvT(nn.Module):
         imgs = self.patchify(imgs)
         grad_weights = F.avg_pool2d(gradients, self.patch_size).mean(1)
         grad_weights = rearrange(grad_weights, 'b h w -> b (h w)')
-        grad_weights = grad_weights / grad_weights.sum(dim=1, keepdims=True)
+        grad_weights = grad_weights / (grad_weights.sum(dim=1, keepdims=True) + 1e-6)
         if self.use_only_masked_tokens_ab:
             mask = mask.bool()
             selected_pred_stud = []
@@ -373,7 +373,7 @@ class MaskedAutoencoderCvT(nn.Module):
         gradients = gradients.mean(dim=1,keepdim=True)
         gradients = (gradients - torch.amin(gradients, dim=(1, 2), keepdim=True)) / (
                     torch.amax(gradients, dim=(1, 2), keepdim=True)
-                    - torch.amin(gradients, dim=(1, 2), keepdim=True))
+                    - torch.amin(gradients, dim=(1, 2), keepdim=True) + 1e-6)
 
         teacher_student = ((pred_teacher - pred_stud) ** 2)
 

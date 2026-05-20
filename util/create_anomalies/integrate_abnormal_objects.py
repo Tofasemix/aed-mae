@@ -18,6 +18,13 @@ class DatasetAbnormalAug:
         self.args = parser
 
     def do_aug(self):
+        print(f"INFO: absolute path being read: {os.path.abspath(self.input_dataset_loc)}")
+        try:
+            items = os.listdir(self.input_dataset_loc)
+            print(f"INFO: number of items/videos detected: {len(items)}")
+        except Exception as e:
+            print(f"INFO: Exception when reading directory: {e}")
+            
         for video in os.listdir(self.input_dataset_loc):
            print(f"Processing video:{video}")
            frames = os.listdir(os.path.join(self.input_dataset_loc, video))

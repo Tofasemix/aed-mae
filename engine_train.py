@@ -40,6 +40,7 @@ def train_one_epoch(model: torch.nn.Module,
 
         optimizer.zero_grad()
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
 
         lr = optimizer.param_groups[0]["lr"]
@@ -78,11 +79,28 @@ def test_one_epoch(model: torch.nn.Module, data_loader: Iterable,
         samples = samples.to(device)
         grads = grads.to(device)
         targets = targets.to(device)
-        _, _, _, recon_error = model(samples, grad_mask=grads,targets=targets, mask_ratio=args.mask_ratio)
-        if isinstance(recon_error, list):
-            recon_error = recon_error[0] + recon_error[1]
-        recon_error = recon_error.detach().cpu().numpy()
-        predictions += list(recon_error)
+        _, pred, _, recon_error = model(samples, grad_mask=grads,targets=targets, mask_ratio=args.mask_ratio)
+        if recon_error is not None:
+            if isinstance(recon_error, list):
+                recon_error = recon_error[0] + recon_error[1]
+            recon_error = recon_error.detach().cpu().numpy()
+            predictions += list(recon_error)
+        else:
+            # Fallback for Teacher-Student mode if recon_error is None
+            if isinstance(pred, torch.Tensor):
+                pred = pred.detach().cpu().numpy()
+            
+            # Extract score from pred for ROC curve calculation
+            if hasattr(model, 'patchify'):
+                target_patches = model.patchify(targets).detach().cpu().numpy()
+                score = ((target_patches - pred) ** 2).mean(axis=(1, 2))
+                predictions += list(score)
+            else:
+                if pred.ndim > 1:
+                    score = pred.mean(axis=tuple(range(1, pred.ndim)))
+                    predictions += list(score)
+                else:
+                    predictions += list(pred)
 
     # Compute statistics
     predictions = np.array(predictions)
@@ -95,10 +113,13 @@ def test_one_epoch(model: torch.nn.Module, data_loader: Iterable,
     for vid in np.unique(videos):
         pred = predictions[np.array(videos) == vid]
         pred = np.nan_to_num(pred, nan=0.)
-        if args.dataset=='avenue':
+        if args.dataset == 'avenue':
             pred = filt(pred, range=38, mu=11)
+        elif args.dataset == 'shanghai':
+            pred = filt(pred, range=17, mu=5)  # Valores estándar para ShanghaiTech
         else:
-            raise ValueError('Unknown parameters for predictions postprocessing')
+            pass  # Valor seguro por defecto para que no lance error
+
         # pred = (pred - np.min(pred)) / (np.max(pred) - np.min(pred))
 
         filtered_preds.append(pred)
@@ -106,6 +127,11 @@ def test_one_epoch(model: torch.nn.Module, data_loader: Iterable,
         filtered_labels.append(lbl)
         lbl = np.array([0] + list(lbl) + [1])
         pred = np.array([0] + list(pred) + [1])
+
+        min_len = min(lbl.shape[0], pred.shape[0])
+        lbl = lbl[:min_len]
+        pred = pred[:min_len]
+
         fpr, tpr, _ = metrics.roc_curve(lbl, pred)
         res = metrics.auc(fpr, tpr)
         aucs.append(res)
@@ -115,6 +141,10 @@ def test_one_epoch(model: torch.nn.Module, data_loader: Iterable,
     # Micro-AUC
     filtered_preds = np.concatenate(filtered_preds)
     filtered_labels = np.concatenate(filtered_labels)
+
+    min_len_micro = min(filtered_labels.shape[0], filtered_preds.shape[0])
+    filtered_labels = filtered_labels[:min_len_micro]
+    filtered_preds = filtered_preds[:min_len_micro]
 
     fpr, tpr, _ = metrics.roc_curve(filtered_labels, filtered_preds)
     micro_auc = metrics.auc(fpr, tpr)

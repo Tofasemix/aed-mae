@@ -17,6 +17,8 @@ class AbnormalDatasetGradientsTrain(torch.utils.data.Dataset):
             data_path = args.avenue_path
         elif args.dataset == "shanghai":
             data_path = args.shanghai_path
+        elif args.dataset == "ubnormal":
+            data_path = args.ubnormal_path
         else:
             raise Exception("Unknown dataset!")
         self.percent_abnormal = args.percent_abnormal
@@ -41,18 +43,21 @@ class AbnormalDatasetGradientsTrain(torch.utils.data.Dataset):
             video_name = os.path.basename(dir)
             gradients_path = []
             for img_path in imgs_path:
+                frame_number_str = os.path.basename(img_path).split('.')[0]
+                frame_number_len = len(frame_number_str)
+                frame_number_int = int(frame_number_str)
                 gradients_path.append(os.path.join(data_path, "train", "gradients2", video_name,
-                                              f"{int(os.path.basename(img_path).split('.')[0])}.png"))
+                                              f"{str(frame_number_int).zfill(frame_number_len)}{extension}"))
                 abnormal_data.append(os.path.join(data_path, "train", "frames_abnormal", video_name,
-                                                  f"{int(os.path.basename(img_path).split('.')[0])}.png"))
+                                                  f"{str(frame_number_int).zfill(frame_number_len)}{extension}"))
                 masks_abnormal.append(os.path.join(data_path, "train", "masks_abnormal", video_name,
-                                                  f"{int(os.path.basename(img_path).split('.')[0])}.png"))
+                                                  f"{str(frame_number_int).zfill(frame_number_len)}{extension}"))
             gradients += gradients_path
         return abnormal_data, data, gradients, masks_abnormal
 
     def __getitem__(self, index):
         random_uniform = random.uniform(0, 1)
-        if random_uniform <= self.percent_abnormal:
+        if random_uniform <= self.percent_abnormal and self.args.dataset != 'ubnormal':
             img = cv2.imread(self.abnormal_data[index])
             # img = cv2.resize(img, self.args.usual_size[::-1])
             dir_path, frame_no, len_frame_no = self.extract_meta_info(self.abnormal_data, index)
@@ -102,11 +107,11 @@ class AbnormalDatasetGradientsTrain(torch.utils.data.Dataset):
         return dir_path, frame_no, len_frame_no
 
     def read_prev_next_frame_if_exists(self, dir_path, frame_no, direction=-3, length=1):
-        frame_path = dir_path + "/" + str(frame_no + direction).zfill(length) + ".png"
+        frame_path = dir_path + "/" + str(frame_no + direction).zfill(length) + ".jpg"
         if os.path.exists(frame_path):
             return cv2.imread(frame_path)
         else:
-            return cv2.imread(dir_path + "/" + str(frame_no).zfill(length) + ".png")
+            return cv2.imread(dir_path + "/" + str(frame_no).zfill(length) + ".jpg")
 
     def __len__(self):
         return len(self.data)
